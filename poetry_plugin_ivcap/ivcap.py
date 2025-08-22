@@ -16,8 +16,7 @@ import requests
 import time
 import json
 
-
-from .constants import DEF_POLICY, PLUGIN_NAME, POLICY_OPT, SERVICE_FILE_OPT, SERVICE_ID_OPT, DEF_IVCAP_BASE_URL
+from .constants import DEF_POLICY, PLUGIN_NAME, POLICY_OPT, SERVICE_FILE_OPT, SERVICE_ID_OPT, DEF_IVCAP_URL
 
 from .docker import docker_cfg, docker_build, docker_push
 from .util import command_exists, get_name, string_to_number
@@ -56,7 +55,7 @@ def service_register(data, line):
     cmd = ["poetry", "run", "python", service, "--print-service-description"]
     line(f"<debug>Running: {' '.join(cmd)} </debug>")
     env = os.environ.copy()
-    env.setdefault("IVCAP_BASE_URL", DEF_IVCAP_BASE_URL)
+    env.setdefault("IVCAP_URL", DEF_IVCAP_URL)
     svc = subprocess.check_output(cmd, env=env).decode()
 
     svc = svc.replace("#DOCKER_IMG#", pkg.strip())\
@@ -94,7 +93,7 @@ def tool_register(data, line):
     cmd = ["poetry", "run", "python", service, "--print-tool-description"]
     line(f"<debug>Running: {' '.join(cmd)} </debug>")
     env = os.environ.copy()
-    env.setdefault("IVCAP_BASE_URL", DEF_IVCAP_BASE_URL)
+    env.setdefault("IVCAP_URL", DEF_IVCAP_URL)
     svc = subprocess.check_output(cmd, env=env).decode()
 
     service_id = get_service_id(data, False, line)

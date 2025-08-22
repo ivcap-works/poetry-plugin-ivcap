@@ -8,20 +8,25 @@ import os
 import re
 import sys
 import tempfile
-from typing import Dict, List, Optional
-from pydantic import BaseModel, Field
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, Field, SkipValidation
 import subprocess
 
-from .constants import DEF_IVCAP_BASE_URL, DEF_PORT, DOCKER_BATCH_RUN_TEMPLATE, DOCKER_BUILD_TEMPLATE, DOCKER_BUILD_TEMPLATE_OPT, DOCKER_LAMBDA_RUN_TEMPLATE, DOCKER_RUN_OPT, DOCKER_RUN_TEMPLATE_OPT, PLUGIN_NAME, SERVICE_TYPE_OPT
+from .constants import (
+    DEF_IVCAP_URL, DEF_PORT, DOCKER_BATCH_RUN_TEMPLATE, DOCKER_BUILD_TEMPLATE, DOCKER_BUILD_TEMPLATE_OPT,
+    DOCKER_LAMBDA_RUN_TEMPLATE, DOCKER_RUN_OPT, DOCKER_RUN_TEMPLATE_OPT, PLUGIN_NAME, SERVICE_TYPE_OPT
+)
 from .util import command_exists, get_name, get_version
+from .types import BaseConfig
 
-class DockerConfig(BaseModel):
+class DockerConfig(BaseConfig):
     name: Optional[str] = Field(None)
     tag: Optional[str] = Field(None)
     arch: Optional[str] = Field(None)
     version: Optional[str] = Field(None)
     dockerfile: Optional[str] = Field("Dockerfile")
     project_dir: Optional[str] = Field(os.getcwd())
+    line: SkipValidation[Any]
 
     @property
     def docker_name(self) -> str:
@@ -66,10 +71,10 @@ class DockerConfig(BaseModel):
             port_in_args = False
             port = str(pdata.get("port", DEF_PORT))
 
-        base_url = os.environ.get("IVCAP_BASE_URL", DEF_IVCAP_BASE_URL)
         t = template.strip()\
             .replace("#DOCKER_NAME#", self.docker_name)\
-            .replace("#IVCAP_BASE_URL#", base_url)\
+            .replace("#IVCAP_URL#", self.ivcap_url)\
+            .replace("#IVCAP_JWT#", self.ivcap_jwt)\
             .replace("#NAME#", self.name)\
             .replace("#TAG#", self.tag)\
             .replace("#PORT#", port)\
@@ -83,7 +88,6 @@ class DockerConfig(BaseModel):
         if smode == "lambda" and not port_in_args:
             cmd.extend(["--port", port])
         return cmd
-
 
 def docker_build(data: dict, line, arch = None) -> None:
     check_docker_cmd(line)
@@ -102,19 +106,26 @@ def docker_run(data: dict, args, line) -> None:
     check_docker_cmd(line)
     config = docker_cfg(data, line)
     build_run = config.from_run_template(data, args, line)
-    line(f"<info>INFO: {' '.join(build_run)}</info>")
+    log_run(build_run, line)
     process = subprocess.Popen(build_run, stdout=sys.stdout, stderr=sys.stderr)
+    print(">>>> 2")
     exit_code = process.wait()
+    print(">>>> 3")
     if exit_code != 0:
         line(f"<error>ERROR: Docker run failed with exit code {exit_code}</error>")
     else:
         line("<info>INFO: Docker run completed successfully</info>")
 
+mask_token = re.compile(r'''(?<!\w)(IVCAP_JWT=)(?:(["'])(.*?)\2|(\S+))''')
+def log_run(cmd, line):
+    masked_cmd = mask_token.sub("IVCAP_JWT=***", ' '.join(cmd))
+    line(f"<info>INFO: {masked_cmd}</info>")
+
 def docker_cfg(data: dict, line, arch = None) -> DockerConfig:
     name = get_name(data)
 
     pdata = data.get("tool", {}).get(PLUGIN_NAME, {})
-    config = DockerConfig(name=name, **pdata.get("docker", {}))
+    config = DockerConfig(name=name, line=line, **pdata.get("docker", {}))
     if arch:
         # override architecture if provided
         config.arch = arch
