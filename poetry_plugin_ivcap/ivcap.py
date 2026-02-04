@@ -87,22 +87,7 @@ def service_description(data, line):
     return svc
 
 def tool_register(data, line):
-    check_ivcap_cmd(line)
-    config = data.get("tool", {}).get(PLUGIN_NAME, {})
-
-    service = config.get("service-file")
-    if not service:
-        line(f"<error>Missing 'service-file' in [tool.{PLUGIN_NAME}]</error>")
-        return
-
-    cmd = ["poetry", "run", "python", service, "--print-tool-description"]
-    line(f"<debug>Running: {' '.join(cmd)} </debug>")
-    env = os.environ.copy()
-    env.setdefault("IVCAP_URL", DEF_IVCAP_URL)
-    svc = subprocess.check_output(cmd, env=env).decode()
-
-    service_id = get_service_id(data, False, line)
-    svc = svc.replace("#SERVICE_ID#", service_id)
+    svc = tool_description(data, line)
 
     with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmp:
         tmp.write(svc)
@@ -123,6 +108,25 @@ def tool_register(data, line):
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+
+def tool_description(data, line) -> str:
+    check_ivcap_cmd(line)
+    config = data.get("tool", {}).get(PLUGIN_NAME, {})
+
+    service = config.get("service-file")
+    if not service:
+        line(f"<error>Missing 'service-file' in [tool.{PLUGIN_NAME}]</error>")
+        return
+
+    cmd = ["poetry", "run", "python", service, "--print-tool-description"]
+    line(f"<debug>Running: {' '.join(cmd)} </debug>")
+    env = os.environ.copy()
+    env.setdefault("IVCAP_URL", DEF_IVCAP_URL)
+    svc = subprocess.check_output(cmd, env=env).decode()
+
+    service_id = get_service_id(data, False, line)
+    svc = svc.replace("#SERVICE_ID#", service_id)
+    return svc
 
 def get_service_id(data, is_silent, line):
     service_id = data.get("tool", {}).get(PLUGIN_NAME, {}).get(SERVICE_ID_OPT)

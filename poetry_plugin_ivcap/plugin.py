@@ -18,7 +18,7 @@ from poetry_plugin_ivcap.util import get_version
 
 from .ivcap import create_service_id, exec_job, get_service_id, service_register, tool_register
 from .docker import docker_build, docker_run
-from .ivcap import docker_publish, ivcap_cli_version, service_description
+from .ivcap import docker_publish, ivcap_cli_version, service_description, tool_description
 
 
 _SUBCOMMANDS = [
@@ -36,6 +36,7 @@ _SUBCOMMANDS = [
     ("create-service-id", "Create a unique service ID for the service"),
     ("get-service-id", "Return the service ID for the service"),
     ("get-service-description", "Return the service description as json"),
+    ("get-tool-description", "Return the tool description as json"),
     ("version", "Print the version of this plugin"),
 ]
 
@@ -127,6 +128,9 @@ Configurable options in pyproject.toml:
         elif sub == "get-service-description":
             sd = service_description(data, self.line)
             print(sd)
+        elif sub == "get-tool-description":
+            td = tool_description(data, self.line)
+            print(td)
         elif sub == "tool-register":
             tool_register(data, self.line)
 
