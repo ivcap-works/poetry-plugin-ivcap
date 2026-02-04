@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2025 Commonwealth Scientific and Industrial Research Organisation (CSIRO). All rights reserved.
+# Copyright (c) 2025-2026 Commonwealth Scientific and Industrial Research Organisation (CSIRO). All rights reserved.
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file. See the AUTHORS file for names of contributors.
 #
@@ -44,6 +44,7 @@ def service_register(data, line):
 
     try:
         policy = get_policy(data, line)
+        service_id = get_service_id(data, False, line)
         up_cmd = ["ivcap", "aspect", "update", "--policy", policy, service_id, "-f", tmp_path]
         try:
             line(f"<debug>Running: {' '.join(up_cmd)} </debug>")
@@ -95,6 +96,7 @@ def tool_register(data, line):
 
     try:
         policy = get_policy(data, line)
+        service_id = get_service_id(data, False, line)
         up_cmd = ["ivcap", "aspect", "update", "--policy", policy, service_id, "-f", tmp_path]
         try:
             line(f"<debug>Running: {' '.join(up_cmd)} </debug>")
