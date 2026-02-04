@@ -65,6 +65,27 @@ Configurable optiosn in pyproject.toml:
 
 ## Development
 
+### Test the plugin as part of the "global" installed poetry
+
+```shell
+# 1) remove any existing installed copy first
+poetry self remove poetry-plugin-ivcap
+
+# 2) install this checkout as an editable plugin
+poetry self add -e $PWD
+
+# 3) verify Poetry sees the plugin
+poetry self show plugins
+```
+
+
+Switch back:
+
+```
+poetry self remove poetry-plugin-ivcap
+poetry self add poetry-plugin-ivcap@latest
+```
+
 ### Build the Plugin Package
 
 ```bash

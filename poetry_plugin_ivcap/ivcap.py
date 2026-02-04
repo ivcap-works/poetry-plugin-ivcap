@@ -3,6 +3,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file. See the AUTHORS file for names of contributors.
 #
+from typing import Optional
 import argparse
 import os
 import re
@@ -35,6 +36,29 @@ def docker_publish(data, line):
     pkg_name = docker_push(dname, line)
 
 def service_register(data, line):
+    svc = service_description(data, line)
+
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmp:
+        tmp.write(svc)
+        tmp_path = tmp.name  # Save the file name for subprocess
+
+    try:
+        policy = get_policy(data, line)
+        up_cmd = ["ivcap", "aspect", "update", "--policy", policy, service_id, "-f", tmp_path]
+        try:
+            line(f"<debug>Running: {' '.join(up_cmd)} </debug>")
+            jaid = subprocess.check_output(up_cmd).decode().strip()
+            p = re.compile(r'.*(urn:[^"]*)')
+            aid = p.search(jaid).group(1)
+            line(f"<info>INFO: service definition successfully uploaded - {aid}</info>")
+        except Exception as e:
+            line(f"<error>ERROR: cannot upload service definitiion: {e}</error>")
+            sys.exit(1)
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+def service_description(data, line):
     check_ivcap_cmd(line)
     config = data.get("tool", {}).get(PLUGIN_NAME, {})
 
@@ -60,26 +84,7 @@ def service_register(data, line):
 
     svc = svc.replace("#DOCKER_IMG#", pkg.strip())\
             .replace("#SERVICE_ID#", service_id)
-
-    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmp:
-        tmp.write(svc)
-        tmp_path = tmp.name  # Save the file name for subprocess
-
-    try:
-        policy = get_policy(data, line)
-        up_cmd = ["ivcap", "aspect", "update", "--policy", policy, service_id, "-f", tmp_path]
-        try:
-            line(f"<debug>Running: {' '.join(up_cmd)} </debug>")
-            jaid = subprocess.check_output(up_cmd).decode().strip()
-            p = re.compile(r'.*(urn:[^"]*)')
-            aid = p.search(jaid).group(1)
-            line(f"<info>INFO: service definition successfully uploaded - {aid}</info>")
-        except Exception as e:
-            line(f"<error>ERROR: cannot upload service definitiion: {e}</error>")
-            sys.exit(1)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+    return svc
 
 def tool_register(data, line):
     check_ivcap_cmd(line)
@@ -399,4 +404,24 @@ def check_ivcap_cmd(line, is_silent=False):
     if not command_exists("ivcap"):
         line("<error>'ivcap' command not found. Please install the IVCAP CLI tool.</error>")
         line("<error>... see https://github.com/ivcap-works/ivcap-cli?tab=readme-ov-file#install-released-binaries for instructions</error>")
-        os.exit(1)
+        sys.exit(1)
+
+def ivcap_cli_version() -> Optional[str]:
+    # Best-effort: also report the installed external `ivcap` CLI version.
+    # Expected output:
+    #   ivcap version 0.47.0|a4f9b30|2026-01-30T04:45:00Z
+    ivcap_version = None
+    try:
+        res = subprocess.run(
+            ["ivcap", "--version"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        raw = (res.stdout or res.stderr or "").strip()
+        m = re.search(r"\bivcap\s+version\s+([0-9]+(?:\.[0-9]+)+)", raw)
+        if m:
+            return m.group(1)
+    except FileNotFoundError:
+        # `ivcap` is not installed / not on PATH
+        return

@@ -145,7 +145,7 @@ def docker_cfg(data: dict, line, arch = None) -> DockerConfig:
             config.arch = subprocess.check_output(['uname', '-m']).decode().strip()
         except Exception as e:
             line(f"<error>ERROR: cannot obtain build architecture: {e}</error>")
-            os.exit(1)
+            sys.exit(1)
 
     return config
 
@@ -173,9 +173,9 @@ def docker_push(docker_img, line):
             line(f"<error>ERROR: package push failed with exit code {exit_code}</error>")
             sys.exit(1)
 
-        # Lookginf for "45a06508-5c3a-4678-8e6d-e6399bf27538/gene_onology_term_mapper_amd64:9a9a7cc pushed\n"
+        # Looking for "45a06508-5c3a-4678-8e6d-e6399bf27538/gene_onology_term_mapper_amd64:9a9a7cc pushed\n"
         pattern = re.compile(
-            r'([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^\s]+) pushed'
+            r'(?:(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/)?([^\s]+) pushed'
         )
         package_name = None
         with open(tmp_path, 'r') as f:

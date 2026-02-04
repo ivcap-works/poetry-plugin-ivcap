@@ -4,6 +4,7 @@
 # found in the LICENSE file. See the AUTHORS file for names of contributors.
 #
 import os
+import re
 from poetry.plugins.application_plugin import ApplicationPlugin
 from cleo.commands.command import Command
 from cleo.helpers import argument, option
@@ -17,7 +18,31 @@ from poetry_plugin_ivcap.util import get_version
 
 from .ivcap import create_service_id, exec_job, get_service_id, service_register, tool_register
 from .docker import docker_build, docker_run
-from .ivcap import docker_publish
+from .ivcap import docker_publish, ivcap_cli_version, service_description
+
+
+_SUBCOMMANDS = [
+    ("run", "Run the service locally"),
+    ("docker-build", "Build the docker image for this service"),
+    ("docker-run", "Run the service's docker image locally for testing"),
+    (
+        "deploy",
+        "Deploy the service to IVCAP (calls docker-publish, service-register and tool-register)",
+    ),
+    ("job-exec file_name", "Execute a job defined in 'file_name'"),
+    ("docker-publish", "Publish the service's docker image to IVCAP"),
+    ("service-register", "Register the service with IVCAP"),
+    ("tool-register", "Register the service as an AI Tool with IVCAP"),
+    ("create-service-id", "Create a unique service ID for the service"),
+    ("get-service-id", "Return the service ID for the service"),
+    ("get-service-description", "Return the service description as json"),
+    ("version", "Print the version of this plugin"),
+]
+
+_SUBCOMMANDS_COL_WIDTH = max(len(cmd) for cmd, _ in _SUBCOMMANDS)
+_SUBCOMMANDS_HELP = "\n".join(
+    f"    {cmd.ljust(_SUBCOMMANDS_COL_WIDTH)}  {desc}" for cmd, desc in _SUBCOMMANDS
+)
 
 class IvcapCommand(Command):
     name = "ivcap"
@@ -29,21 +54,12 @@ IVCAP plugin
 Supporting the development of services and tools for the IVCAP platform
 
 Available subcommands:
-    run                 Run the service locally
-    docker-build        Build the docker image for this service
-    docker-run          Run the service's docker image locally for testing
-    deploy              Deploy the service to IVCAP (calls docker-publish, service-register and tool-register)
-    job-exec file_name  Execute a job defined in 'file_name'
-    docker-publish      Publish the service's docker image to IVCAP
-    service-register    Register the service with IVCAP
-    create-service-id   Create a unique service ID for the service
-    get-service-id      Return the service ID for the service
-    tool-register       Register the service as an AI Tool with IVCAP
-    version             Print the version of this plugin
+{_SUBCOMMANDS_HELP}
 
 Example:
   poetry {PLUGIN_CMD} run -- --port 8080
   poetry {PLUGIN_CMD} job-exec request.json -- --timeout 0 # don't wait for result
+  poetry {PLUGIN_CMD} job-exec request.json -- --watch # shows all the events produced by the service
 
 Configurable options in pyproject.toml:
 
@@ -71,15 +87,18 @@ Configurable options in pyproject.toml:
     def handle(self):
 
         sub = self.argument("subcommand")
+        poetry = self.application.poetry
+
         if sub == "version":
-            #v = poetry.get_plugin('ivcap').version
             v = version(PLUGIN_NAME)
-            print(f"IVCAP plugin (version {v})")
+            ivcap_version = ivcap_cli_version()
+            if ivcap_version:
+                print(f"IVCAP plugin (version {v} - cli {ivcap_version})")
+            else:
+                print(f"IVCAP plugin (version {v})")
             return
 
-        poetry = self.application.poetry
         data = poetry.pyproject.data
-
         args = self.argument("args")
         is_silent = self.option("silent")
 
@@ -105,6 +124,9 @@ Configurable options in pyproject.toml:
         elif sub == "get-service-id":
             sid = get_service_id(data, is_silent, self.line)
             print(sid)
+        elif sub == "get-service-description":
+            sd = service_description(data, self.line)
+            print(sd)
         elif sub == "tool-register":
             tool_register(data, self.line)
 
