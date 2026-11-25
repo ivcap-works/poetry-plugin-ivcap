@@ -4,6 +4,7 @@
 # found in the LICENSE file. See the AUTHORS file for names of contributors.
 #
 from datetime import datetime, timezone
+import argparse
 import os
 import re
 import sys
@@ -13,11 +14,20 @@ from pydantic import BaseModel, Field, SkipValidation
 import subprocess
 
 from .constants import (
-    DEF_IVCAP_URL, DEF_PORT, DOCKER_BATCH_RUN_TEMPLATE, DOCKER_BUILD_TEMPLATE, DOCKER_BUILD_TEMPLATE_OPT,
-    DOCKER_LAMBDA_RUN_TEMPLATE, DOCKER_RUN_OPT, DOCKER_RUN_TEMPLATE_OPT, PLUGIN_NAME, SERVICE_TYPE_OPT
+    DEF_IVCAP_URL,
+    DEF_PORT,
+    DOCKER_BATCH_RUN_TEMPLATE,
+    DOCKER_BUILD_TEMPLATE,
+    DOCKER_BUILD_TEMPLATE_OPT,
+    DOCKER_LAMBDA_RUN_TEMPLATE,
+    DOCKER_RUN_OPT,
+    DOCKER_RUN_TEMPLATE_OPT,
+    PLUGIN_NAME,
+    SERVICE_TYPE_OPT,
 )
 from .util import command_exists, get_name, get_version
 from .types import BaseConfig
+
 
 class DockerConfig(BaseConfig):
     name: Optional[str] = Field(None)
@@ -35,15 +45,17 @@ class DockerConfig(BaseConfig):
     def from_build_template(self, data: dict) -> str:
         pdata = data.get("tool", {}).get(PLUGIN_NAME, {})
         template = pdata.get(DOCKER_BUILD_TEMPLATE_OPT, DOCKER_BUILD_TEMPLATE).strip()
-        t = template.strip()\
-            .replace("#DOCKER_NAME#", self.docker_name)\
-            .replace("#NAME#", self.name)\
-            .replace("#TAG#", self.tag)\
-            .replace("#ARCH#", self.arch)\
-            .replace("#VERSION#", self.version)\
-            .replace("#DOCKERFILE#", self.dockerfile)\
-            .replace("#PROJECT_DIR#", self.project_dir)\
+        t = (
+            template.strip()
+            .replace("#DOCKER_NAME#", self.docker_name)
+            .replace("#NAME#", self.name)
+            .replace("#TAG#", self.tag)
+            .replace("#ARCH#", self.arch)
+            .replace("#VERSION#", self.version)
+            .replace("#DOCKERFILE#", self.dockerfile)
+            .replace("#PROJECT_DIR#", self.project_dir)
             .split()
+        )
         return t
 
     def from_run_template(self, data, args, line) -> List[any]:
@@ -51,7 +63,9 @@ class DockerConfig(BaseConfig):
         template = pdata.get(DOCKER_RUN_TEMPLATE_OPT)
         smode = pdata.get(SERVICE_TYPE_OPT)
         if smode is None:
-            line(f"<error>ERROR: 'service-type' is not defined in [{PLUGIN_NAME}]</error>")
+            line(
+                f"<error>ERROR: 'service-type' is not defined in [{PLUGIN_NAME}]</error>"
+            )
             sys.exit(1)
         if template is None:
             if smode == "lambda":
@@ -59,7 +73,9 @@ class DockerConfig(BaseConfig):
             elif smode == "batch":
                 template = DOCKER_BATCH_RUN_TEMPLATE
             else:
-                line(f"<error>ERROR: Unknown service type '{smode}' in [{PLUGIN_NAME}]</error>")
+                line(
+                    f"<error>ERROR: Unknown service type '{smode}' in [{PLUGIN_NAME}]</error>"
+                )
                 sys.exit(1)
 
         opts = pdata.get(DOCKER_RUN_OPT, [])
@@ -71,16 +87,18 @@ class DockerConfig(BaseConfig):
             port_in_args = False
             port = str(pdata.get("port", DEF_PORT))
 
-        t = template.strip()\
-            .replace("#DOCKER_NAME#", self.docker_name)\
-            .replace("#IVCAP_URL#", self.ivcap_url)\
-            .replace("#IVCAP_JWT#", self.ivcap_jwt)\
-            .replace("#NAME#", self.name)\
-            .replace("#TAG#", self.tag)\
-            .replace("#PORT#", port)\
-            .replace("#ARCH#", self.arch)\
-            .replace("#VERSION#", self.version)\
+        t = (
+            template.strip()
+            .replace("#DOCKER_NAME#", self.docker_name)
+            .replace("#IVCAP_URL#", self.ivcap_url)
+            .replace("#IVCAP_JWT#", self.ivcap_jwt)
+            .replace("#NAME#", self.name)
+            .replace("#TAG#", self.tag)
+            .replace("#PORT#", port)
+            .replace("#ARCH#", self.arch)
+            .replace("#VERSION#", self.version)
             .replace("#PROJECT_DIR#", self.project_dir)
+        )
 
         cmd = t.split()
         cmd.extend(opts)
@@ -89,9 +107,19 @@ class DockerConfig(BaseConfig):
             cmd.extend(["--port", port])
         return cmd
 
-def docker_build(data: dict, line, arch = None) -> None:
+
+def docker_build_parser():
+    p = argparse.ArgumentParser(prog="poetry ivcap docker-build --")
+    p.add_argument(
+        "--tag",
+        help="image tag (default: 'docker.tag' in pyproject.toml, else the short git commit hash)",
+    )
+    return p
+
+
+def docker_build(data: dict, line, arch=None, tag=None) -> None:
     check_docker_cmd(line)
-    config = docker_cfg(data, line, arch)
+    config = docker_cfg(data, line, arch, tag)
     build_cmd = config.from_build_template(data)
     line(f"<info>INFO: {' '.join(build_cmd)}</info>")
     process = subprocess.Popen(build_cmd, stdout=sys.stdout, stderr=sys.stderr)
@@ -102,26 +130,29 @@ def docker_build(data: dict, line, arch = None) -> None:
         line("<info>INFO: Docker build completed successfully</info>")
     return config.docker_name
 
+
 def docker_run(data: dict, args, line) -> None:
     check_docker_cmd(line)
     config = docker_cfg(data, line)
     build_run = config.from_run_template(data, args, line)
     log_run(build_run, line)
     process = subprocess.Popen(build_run, stdout=sys.stdout, stderr=sys.stderr)
-    print(">>>> 2")
     exit_code = process.wait()
-    print(">>>> 3")
     if exit_code != 0:
         line(f"<error>ERROR: Docker run failed with exit code {exit_code}</error>")
     else:
         line("<info>INFO: Docker run completed successfully</info>")
 
-mask_token = re.compile(r'''(?<!\w)(IVCAP_JWT=)(?:(["'])(.*?)\2|(\S+))''')
+
+mask_token = re.compile(r"""(?<!\w)(IVCAP_JWT=)(?:(["'])(.*?)\2|(\S+))""")
+
+
 def log_run(cmd, line):
-    masked_cmd = mask_token.sub("IVCAP_JWT=***", ' '.join(cmd))
+    masked_cmd = mask_token.sub("IVCAP_JWT=***", " ".join(cmd))
     line(f"<info>INFO: {masked_cmd}</info>")
 
-def docker_cfg(data: dict, line, arch = None) -> DockerConfig:
+
+def docker_cfg(data: dict, line, arch=None, tag=None) -> DockerConfig:
     name = get_name(data)
 
     pdata = data.get("tool", {}).get(PLUGIN_NAME, {})
@@ -129,10 +160,17 @@ def docker_cfg(data: dict, line, arch = None) -> DockerConfig:
     if arch:
         # override architecture if provided
         config.arch = arch
+    if tag:
+        # override tag if provided
+        config.tag = tag
 
     if not config.tag:
         try:
-            config.tag = subprocess.check_output(['git', 'rev-parse', "--short", 'HEAD']).decode().strip()
+            config.tag = (
+                subprocess.check_output(["git", "rev-parse", "--short", "HEAD"])
+                .decode()
+                .strip()
+            )
         except Exception as e:
             line(f"<warning>WARN: retrieving commit hash: {e}</warning>")
             config.tag = "latest"
@@ -142,43 +180,43 @@ def docker_cfg(data: dict, line, arch = None) -> DockerConfig:
 
     if not config.arch:
         try:
-            config.arch = subprocess.check_output(['uname', '-m']).decode().strip()
+            config.arch = subprocess.check_output(["uname", "-m"]).decode().strip()
         except Exception as e:
             line(f"<error>ERROR: cannot obtain build architecture: {e}</error>")
             sys.exit(1)
 
     return config
 
+
 def docker_push(docker_img, line):
     push_cmd = ["ivcap", "package", "push", "--force", "--local", docker_img]
     line(f"<debug>Running: {' '.join(push_cmd)} </debug>")
     p1 = subprocess.Popen(push_cmd, stdout=subprocess.PIPE, stderr=sys.stderr)
 
-    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmp:
+    with tempfile.NamedTemporaryFile(mode="w+", delete=False) as tmp:
         tmp_path = tmp.name
 
     try:
         # Pipe its output to tee (or to the screen via /dev/tty)
         p2 = subprocess.Popen(
-            ["tee", tmp_path],
-            stdin=p1.stdout,
-            stdout=sys.stdout,
-            stderr=sys.stderr
+            ["tee", tmp_path], stdin=p1.stdout, stdout=sys.stdout, stderr=sys.stderr
         )
         p1.stdout.close()
         # Wait for both to finish
         p2.communicate()
         exit_code = p1.wait()
         if exit_code != 0:
-            line(f"<error>ERROR: package push failed with exit code {exit_code}</error>")
+            line(
+                f"<error>ERROR: package push failed with exit code {exit_code}</error>"
+            )
             sys.exit(1)
 
         # Looking for "45a06508-5c3a-4678-8e6d-e6399bf27538/gene_onology_term_mapper_amd64:9a9a7cc pushed\n"
         pattern = re.compile(
-            r'(?:(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/)?([^\s]+) pushed'
+            r"(?:(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/)?([^\s]+) pushed"
         )
         package_name = None
-        with open(tmp_path, 'r') as f:
+        with open(tmp_path, "r") as f:
             for l in f:
                 match = pattern.search(l)
                 if match:
@@ -195,14 +233,16 @@ def docker_push(docker_img, line):
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
 
+
 def check_docker_cmd(line):
     if not command_exists("docker"):
         line("<error>'docker' command not found. Please install it first.</error>")
         sys.exit(1)
 
+
 def get_port_value(arr):
     try:
-        index = arr.index('--port')
+        index = arr.index("--port")
         return arr[index + 1]
     except ValueError:
         return None

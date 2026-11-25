@@ -12,12 +12,12 @@ import subprocess
 from importlib.metadata import version
 
 from poetry_plugin_ivcap.constants import DEF_IVCAP_URL, DOCKER_BUILD_TEMPLATE_OPT, DOCKER_RUN_TEMPLATE_OPT, PLUGIN_CMD, PLUGIN_NAME
-from poetry_plugin_ivcap.constants import PORT_OPT, SERVICE_FILE_OPT, SERVICE_ID_OPT, SERVICE_TYPE_OPT, POLICY_OPT
+from poetry_plugin_ivcap.constants import PORT_OPT, SERVICE_FILE_OPT, SERVICE_ID_OPT, SERVICE_TIMEOUT_OPT, SERVICE_TYPE_OPT, POLICY_OPT
 from poetry_plugin_ivcap.types import BaseConfig
 from poetry_plugin_ivcap.util import get_version
 
 from .ivcap import create_service_id, exec_job, get_service_id, service_register, tool_register
-from .docker import docker_build, docker_run
+from .docker import docker_build, docker_build_parser, docker_run
 from .ivcap import docker_publish, ivcap_cli_version, service_description, tool_description
 
 
@@ -60,7 +60,7 @@ Available subcommands:
 Example:
   poetry {PLUGIN_CMD} run -- --port 8080
   poetry {PLUGIN_CMD} job-exec request.json -- --timeout 0 # don't wait for result
-  poetry {PLUGIN_CMD} job-exec request.json -- --watch # shows all the events produced by the service
+  poetry {PLUGIN_CMD} job-exec request.json -- --stream # streams all the events produced by the service
 
 Configurable options in pyproject.toml:
 
@@ -70,6 +70,7 @@ Configurable options in pyproject.toml:
   {SERVICE_TYPE_OPT} = "lambda
 
   # Optional
+  {SERVICE_TIMEOUT_OPT} = 30  # Timeout in seconds, exported as IVCAP_SERVICE_TIMEOUT when generating the service description
   {POLICY_OPT} = "urn:ivcap:policy:ivcap.open.metadata"
   {DOCKER_BUILD_TEMPLATE_OPT} = "docker buildx build -t #DOCKER_NAME#  ."
   {DOCKER_RUN_TEMPLATE_OPT} = "docker run --rm -p #PORT#:#PORT# #DOCKER_NAME#"
@@ -106,7 +107,8 @@ Configurable options in pyproject.toml:
         if sub == "run":
             self.run_service(data, args, self.line)
         elif sub == "docker-build":
-            docker_build(data, self.line)
+            pa = docker_build_parser().parse_args(args)
+            docker_build(data, self.line, tag=pa.tag)
         elif sub == "docker-run":
             docker_run(data, args, self.line)
         elif sub == "deploy" or sub == "publish":

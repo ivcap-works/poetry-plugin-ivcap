@@ -11,8 +11,10 @@ Add to your `pyproject.toml`:
 service-file = "service.py"
 service-id = "urn:ivcap:service:ac158a1f-dfb4-5dac-bf2e-9bf15e0f2cc7"
 port = 8077
+service-timeout = 30  # seconds; exported as IVCAP_SERVICE_TIMEOUT (service-type 'lambda' only)
 # docker
-# docker-run-opts = { port = 8079 }```
+# docker-run-opts = { port = 8079 }
+```
 
 ## Installation
 
@@ -25,11 +27,36 @@ poetry self add poetry-plugin-ivcap
 ```bash
 poetry ivcap run
 poetry ivcap docker-build
+poetry ivcap docker-build --tag v1.2.3
 poetry ivcap docker-run
 poetry ivcap docker-publish
 poetry ivcap service-register
-poetry ivcap create-service-idget
+poetry ivcap create-service-id
 poetry ivcap tool-register
+poetry ivcap job-exec request.json
+```
+
+### Command options
+
+**`docker-build --tag <tag>`** sets the image tag for this build. It overrides `docker.tag` in `pyproject.toml`. If neither is set, the short git commit hash is used.
+
+**`service-timeout`** (`pyproject.toml`) sets the service timeout in seconds. It is written to the service description as `IVCAP_SERVICE_TIMEOUT`. It only applies to `service-type = "lambda"`; a warning is printed for other service types.
+
+**`job-exec <request_file> -- [options]`** submits a job defined in a JSON request file. Options after `--` are:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--timeout N` | `5` | Seconds to wait for a result; `0` returns without waiting |
+| `--stream` | off | Stream job events as they arrive |
+| `--with-result-content` | off | Accepted but currently has no effect; result content is always requested |
+| `--max-lines N` | `25` | Maximum lines printed per event; `0` for no limit |
+| `--raw-events` | off | Print the raw SSE events |
+| `--auth-token TOKEN` | | Use this token instead of the current IVCAP login |
+
+For example:
+
+```bash
+poetry ivcap job-exec request.json -- --stream --max-lines 0
 ```
 
 To get help on the currently installed version
@@ -68,13 +95,8 @@ Configurable optiosn in pyproject.toml:
 ### Test the plugin as part of the "global" installed poetry
 
 ```shell
-# 1) remove any existing installed copy first
 poetry self remove poetry-plugin-ivcap
-
-# 2) install this checkout as an editable plugin
 poetry self add -e $PWD
-
-# 3) verify Poetry sees the plugin
 poetry self show plugins
 ```
 

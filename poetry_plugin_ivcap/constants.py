@@ -9,6 +9,7 @@ PLUGIN_CMD = "ivcap"
 
 SERVICE_ID_OPT = "service-id"
 SERVICE_FILE_OPT = "service-file"
+SERVICE_TIMEOUT_OPT = "service-timeout"
 SERVICE_TYPE_OPT = "service-type"
 PORT_OPT = "port"
 POLICY_OPT = "policy"
@@ -25,7 +26,7 @@ DOCKER_BUILD_TEMPLATE = """
 docker buildx build
     -t #DOCKER_NAME#
     --platform linux/#ARCH#
-    --build-arg VERSION=#VERSION#
+    --build-arg VERSION="#VERSION#"
     --build-arg BUILD_PLATFORM=linux/#ARCH#
     -f #PROJECT_DIR#/#DOCKERFILE#
     --load #PROJECT_DIR#
