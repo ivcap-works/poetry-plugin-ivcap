@@ -108,7 +108,7 @@ Configurable options in pyproject.toml:
             self.run_service(data, args, self.line)
         elif sub == "docker-build":
             pa = docker_build_parser().parse_args(args)
-            docker_build(data, self.line, tag=pa.tag)
+            docker_build(data, self.line, arch=pa.arch, tag=pa.tag)
         elif sub == "docker-run":
             pa, extra = docker_run_parser().parse_known_args(args)
             docker_run(data, extra, self.line, arch=pa.arch, tag=pa.tag)

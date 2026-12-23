@@ -114,6 +114,10 @@ def docker_build_parser():
         "--tag",
         help="image tag (default: 'docker.tag' in pyproject.toml, else the short git commit hash)",
     )
+    p.add_argument(
+        "--arch",
+        help="image architecture (default: 'docker.arch' in pyproject.toml, else the host architecture)",
+    )
     return p
 
 
