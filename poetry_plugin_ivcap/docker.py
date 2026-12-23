@@ -117,6 +117,19 @@ def docker_build_parser():
     return p
 
 
+def docker_run_parser():
+    p = argparse.ArgumentParser(prog="poetry ivcap docker-run --")
+    p.add_argument(
+        "--tag",
+        help="image tag (default: 'docker.tag' in pyproject.toml, else the short git commit hash)",
+    )
+    p.add_argument(
+        "--arch",
+        help="image architecture (default: 'docker.arch' in pyproject.toml, else the host architecture)",
+    )
+    return p
+
+
 def docker_build(data: dict, line, arch=None, tag=None) -> None:
     check_docker_cmd(line)
     config = docker_cfg(data, line, arch, tag)
@@ -131,9 +144,9 @@ def docker_build(data: dict, line, arch=None, tag=None) -> None:
     return config.docker_name
 
 
-def docker_run(data: dict, args, line) -> None:
+def docker_run(data: dict, args, line, arch=None, tag=None) -> None:
     check_docker_cmd(line)
-    config = docker_cfg(data, line)
+    config = docker_cfg(data, line, arch=arch, tag=tag)
     build_run = config.from_run_template(data, args, line)
     log_run(build_run, line)
     process = subprocess.Popen(build_run, stdout=sys.stdout, stderr=sys.stderr)

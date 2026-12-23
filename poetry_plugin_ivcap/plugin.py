@@ -17,7 +17,7 @@ from poetry_plugin_ivcap.types import BaseConfig
 from poetry_plugin_ivcap.util import get_version
 
 from .ivcap import create_service_id, exec_job, get_service_id, service_register, tool_register
-from .docker import docker_build, docker_build_parser, docker_run
+from .docker import docker_build, docker_build_parser, docker_run, docker_run_parser
 from .ivcap import docker_publish, ivcap_cli_version, service_description, tool_description
 
 
@@ -110,7 +110,8 @@ Configurable options in pyproject.toml:
             pa = docker_build_parser().parse_args(args)
             docker_build(data, self.line, tag=pa.tag)
         elif sub == "docker-run":
-            docker_run(data, args, self.line)
+            pa, extra = docker_run_parser().parse_known_args(args)
+            docker_run(data, extra, self.line, arch=pa.arch, tag=pa.tag)
         elif sub == "deploy" or sub == "publish":
             docker_publish(data, self.line)
             service_register(data, self.line)

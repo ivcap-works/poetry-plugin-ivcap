@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "poetry-plugin-ivcap"
-version = "0.6.2"
+version = "0.6.3"
 description = "A custom Poetry command for IVCAP deployments"
 authors = ["Max Ott <max.ott@csiro.au>"]
 license = "MIT"
@@ -19,6 +19,7 @@ ivcap = "poetry_plugin_ivcap.plugin:IvcapPlugin"
 [tool.poetry.group.dev.dependencies]
 poetry = "^2.3.2"
 cleo = "^2.1.0"
+licenseheaders = "^0.8.8"
 
 [build-system]
 requires = ["poetry-core"]
